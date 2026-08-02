@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu Controle Financeiro</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { background-color: #f0f4f8; padding: 20px; max-width: 800px; margin: 0 auto; }
+        h1 { color: #2d3748; text-align: center; margin-bottom: 25px; }
+       
+        .resumo {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+        .card {
+            background: white;
+            padding: 18px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            flex: 1;
+            min-width: 180px;
+            text-align: center;
+        }
+        .card h3 { font-size: 16px; margin-bottom: 8px; color: #4a5568; }
+        .valor { font-size: 22px; font-weight: bold; }
+        .receita { color: #2f855a; }
+        .despesa { color: #e53e3e; }
+        .saldo { color: #2b6cb0; }
+
+        .form-container {
+            background: white;
+            padding: 22px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-bottom: 25px;
+        }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; color: #4a5568; font-weight: 500; }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+        button {
+            background-color: #2b6cb0;
+            color: white;
+            border: none;
+            padding: 12px;
+            width: 100%;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover { background-color: #2c5282; }
+
+        .transacoes-container {
+            background: white;
+            padding: 22px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .transacao {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            border-bottom: 1px solid #f7fafc;
+        }
+        .transacao:last-child { border-bottom: none; }
+        .info { display: flex; flex-direction: column; }
+        .descricao { font-weight: 500; color: #2d3748; }
+        .data { font-size: 13px; color: #718096; }
+        .valor-transacao { font-weight: bold; }
+        .btn-excluir {
+            background-color: #e53e3e;
+            width: auto;
+            padding: 6px 12px;
+            margin-left: 10px;
+        }
+        .btn-excluir:hover { background-color: #c53030; }
+        .vazio { text-align: center; color: #718096; padding: 20px; }
+    </style>
+</head>
+<body>
+    <h1>💰 Controle Financeiro</h1>
+
+    <!-- Resumo -->
+    <div class="resumo">
+        <div class="card">
+            <h3>Receitas</h3>
+            <p class="valor receita" id="total-receitas">R$ 0,00</p>
+        </div>
+        <div class="card">
+            <h3>Despesas</h3>
+            <p class="valor despesa" id="total-despesas">R$ 0,00</p>
+        </div>
+        <div class="card">
+            <h3>Saldo</h3>
+            <p class="valor saldo" id="saldo-atual">R$ 0,00</p>
+        </div>
+    </div>
+
+    <!-- Formulário -->
+    <div class="form-container">
+        <h2>Adicionar Transação</h2>
+        <form id="form-transacao">
+            <div class="form-group">
+                <label>Descrição:</label>
+                <input type="text" id="descricao" placeholder="Ex: Salário, Supermercado..." required>
+            </div>
+            <div class="form-group">
+                <label>Valor (R$):</label>
+                <input type="number" id="valor" min="0.01" step="0.01" placeholder="0,00" required>
+            </div>
+            <div class="form-group">
+                <label>Tipo:</label>
+                <select id="tipo">
+                    <option value="receita">Receita (+)</option>
+                    <option value="despesa">Despesa (-)</option>
+                </select>
+            </div>
+            <button type="submit">Salvar Transação</button>
+        </form>
+    </div>
+
+    <!-- Histórico -->
+    <div class="transacoes-container">
+        <h2>Histórico</h2>
+        <div id="lista-transacoes" class="lista-transacoes"></div>
+    </div>
+
+    <script>
+        // Armazenamento dos dados
+        let transacoes = JSON.parse(localStorage.getItem('transacoes')) || [];
+        const lista = document.getElementById('lista-transacoes');
+        const form = document.getElementById('form-transacao');
+
+        // Inicialização
+        document.addEventListener('DOMContentLoaded', () => {
+            atualizarTela();
+        });
+
+        // Salvar no armazenamento local
+        function salvarDados() {
+            localStorage.setItem('transacoes', JSON.stringify(transacoes));
+        }
+
+        // Atualizar resumo e lista
+        function atualizarTela() {
+            calcularResumo();
+            listarTransacoes();
+        }
+
+        // Calcular totais
+        function calcularResumo() {
+            let receitas = 0;
+            let despesas = 0;
+
+            transacoes.forEach(t => {
+                if (t.tipo === 'receita') receitas += t.valor;
+                else despesas += t.valor;
+            });
+
+            const saldo = receitas - despesas;
+
+            document.getElementById('total-receitas').textContent = formatarMoeda(receitas);
+            document.getElementById('total-despesas').textContent = formatarMoeda(despesas);
+            document.getElementById('saldo-atual').textContent = formatarMoeda(saldo);
+        }
+
+        // Formatar valores para moeda brasileira
+        function formatarMoeda(valor) {
+            return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        // Listar transações na tela
+        function listarTransacoes() {
+            lista.innerHTML = '';
+           
+            if (transacoes.length === 0) {
+                lista.innerHTML = '<p class="vazio">Nenhuma transação cadastrada.</p>';
+                return;
+            }
+
+            // Ordem decrescente (mais recente primeiro)
+            [...transacoes].reverse().forEach((t, index) => {
+                const indiceOriginal = transacoes.length - 1 - index;
+                const elemento = document.createElement('div');
+                elemento.className = 'transacao';
+                elemento.innerHTML = `
+                    <div class="info">
+                        <span class="descricao">${t.descricao}</span>
+                        <span class="data">${t.data}</span>
+                    </div>
+                    <div style="display: flex; align-items: center;">
+                        <span class="valor-transacao ${t.tipo === 'receita' ? 'receita' : 'despesa'}">
+                            ${t.tipo === 'receita' ? '+' : '-'} ${formatarMoeda(t.valor)}
+                        </span>
+                        <button class="btn-excluir" data-indice="${indiceOriginal}">×</button>
+                    </div>
+                `;
+                lista.appendChild(elemento);
+            });
+
+            // Adicionar eventos aos botões excluir
+            document.querySelectorAll('.btn-excluir').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const indice = parseInt(e.target.dataset.indice);
+                    transacoes.splice(indice, 1);
+                    salvarDados();
+                    atualizarTela();
+                });
+            });
+        }
+
+        // Manter envio do formulário
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+           
+            const descricao = document.getElementById('descricao').value.trim();
+            const valor = parseFloat(document.getElementById('valor').value);
+            const tipo = document.getElementById('tipo').value;
+            const data = new Date().toLocaleDateString('pt-BR');
+
+            transacoes.push({ descricao, valor, tipo, data });
+            salvarDados();
+            atualizarTela();
+           
+            // Limpar formulário
+            form.reset();
+        });
+    </script>
+</body>
+</html>
